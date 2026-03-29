@@ -1,0 +1,620 @@
+import React, { useState, useEffect } from 'react';
+import { Play, CheckCircle, XCircle, RefreshCw, Check, ArrowRight, User, BookOpen, Star, AlertCircle } from 'lucide-react';
+
+// --- DATA ---
+const Q1_WORDS = ['chips', 'sugar', 'exercise', 'fruit', 'vegetables', 'milk'];
+const Q1_ANSWERS = {
+  healthy: ['exercise', 'fruit', 'vegetables', 'milk'],
+  unhealthy: ['chips', 'sugar']
+};
+
+const Q2_LEFT = [
+  { id: 1, text: 'Exercise' },
+  { id: 2, text: 'Eat fruit and vegetables' },
+  { id: 3, text: 'Drink water' },
+  { id: 4, text: 'Drink milk' }
+];
+const Q2_RIGHT = [
+  { id: 'A', text: 'Good for your teeth' },
+  { id: 'B', text: 'Makes you stronger' },
+  { id: 'C', text: 'Your body needs it' },
+  { id: 'D', text: 'Good for your health' }
+];
+const Q2_ANSWERS = { 1: 'B', 2: 'D', 3: 'C', 4: 'A' };
+
+const Q4_QUESTIONS = [
+  { id: 1, text: 'You should get lots of exercise.', ans: true },
+  { id: 2, text: 'Playing outside with friends is good exercise.', ans: true },
+  { id: 3, text: 'You should eat candy every day.', ans: false },
+  { id: 4, text: 'Meat and fish aren’t good for you.', ans: false },
+  { id: 5, text: 'Sugar is bad for your teeth.', ans: true },
+  { id: 6, text: 'You shouldn’t drink milk.', ans: false }
+];
+
+// --- UTILS ---
+const removeAccents = (str) => {
+  return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+};
+
+export default function App() {
+  const [step, setStep] = useState('intro'); // 'intro', 'quiz'
+  const [student, setStudent] = useState({ name: '', className: '' });
+  
+  // State for answers
+  const [q1, setQ1] = useState({ pool: [...Q1_WORDS], healthy: [], unhealthy: [] });
+  const [q1ActiveWord, setQ1ActiveWord] = useState(null);
+  
+  const [q2, setQ2] = useState({ 1: null, 2: null, 3: null, 4: null });
+  const [q3, setQ3] = useState(null);
+  const [q4, setQ4] = useState({ 1: null, 2: null, 3: null, 4: null, 5: null, 6: null });
+  const [q5, setQ5] = useState('');
+
+  // State for results
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [scores, setScores] = useState({ q1: 0, q2: 0, q3: 0, q4: 0, q5: 0, total: 0, correctCount: 0 });
+
+  // Add Google Font
+  useEffect(() => {
+    const link = document.createElement('link');
+    link.href = 'https://fonts.googleapis.com/css2?family=Quicksand:wght@400;600;700&display=swap';
+    link.rel = 'stylesheet';
+    document.head.appendChild(link);
+    return () => document.head.removeChild(link);
+  }, []);
+
+  const handleStart = () => {
+    if (student.name.trim() && student.className.trim()) {
+      setStep('quiz');
+      window.scrollTo(0, 0);
+    } else {
+      alert('Please enter your Full Name and Class!');
+    }
+  };
+
+  const handleReset = () => {
+    setQ1({ pool: [...Q1_WORDS], healthy: [], unhealthy: [] });
+    setQ1ActiveWord(null);
+    setQ2({ 1: null, 2: null, 3: null, 4: null });
+    setQ3(null);
+    setQ4({ 1: null, 2: null, 3: null, 4: null, 5: null, 6: null });
+    setQ5('');
+    setIsSubmitted(false);
+    window.scrollTo(0, 0);
+  };
+
+  const handleSubmit = () => {
+    // Q1 Grading
+    const isQ1Correct = 
+      Q1_ANSWERS.healthy.every(w => q1.healthy.includes(w)) && q1.healthy.length === 4 &&
+      Q1_ANSWERS.unhealthy.every(w => q1.unhealthy.includes(w)) && q1.unhealthy.length === 2;
+    const scoreQ1 = isQ1Correct ? 2 : 0;
+
+    // Q2 Grading
+    const isQ2Correct = q2[1] === 'B' && q2[2] === 'D' && q2[3] === 'C' && q2[4] === 'A';
+    const scoreQ2 = isQ2Correct ? 2 : 0;
+
+    // Q3 Grading
+    const isQ3Correct = q3 === 'B';
+    const scoreQ3 = isQ3Correct ? 2 : 0;
+
+    // Q4 Grading
+    const isQ4Correct = Q4_QUESTIONS.every(q => q4[q.id] === q.ans);
+    const scoreQ4 = isQ4Correct ? 2 : 0;
+
+    // Q5 Grading (Keyword based for English)
+    let scoreQ5 = 0;
+    const text = q5.toLowerCase();
+    let ideas = 0;
+    
+    if (text.includes('exercise') || text.includes('sport') || text.includes('play outside') || text.includes('workout')) ideas++;
+    if (text.includes('fruit') || text.includes('vegetable')) ideas++;
+    if (text.includes('water')) ideas++;
+    if (text.includes('milk')) ideas++;
+    if (text.includes('less chip') || text.includes('less candy') || text.includes('stop eating') || text.includes('should not') || text.includes("shouldn't") || text.includes('bad')) ideas++;
+
+    if (ideas >= 3) scoreQ5 = 2;
+    else if (ideas >= 2) scoreQ5 = 1;
+
+    let correctCount = 0;
+    if (scoreQ1 === 2) correctCount++;
+    if (scoreQ2 === 2) correctCount++;
+    if (scoreQ3 === 2) correctCount++;
+    if (scoreQ4 === 2) correctCount++;
+    if (scoreQ5 === 2) correctCount++; // Consider full score as correct
+
+    setScores({
+      q1: scoreQ1, q2: scoreQ2, q3: scoreQ3, q4: scoreQ4, q5: scoreQ5,
+      total: scoreQ1 + scoreQ2 + scoreQ3 + scoreQ4 + scoreQ5,
+      correctCount
+    });
+    
+    setIsSubmitted(true);
+  };
+
+  // Q1 Interaction Handlers
+  const handleWordClick = (word, source) => {
+    if (isSubmitted) return;
+    setQ1ActiveWord({ word, source });
+  };
+
+  const handleBoxClick = (targetBox) => {
+    if (isSubmitted || !q1ActiveWord) return;
+    const { word, source } = q1ActiveWord;
+    
+    if (source === targetBox) {
+      setQ1ActiveWord(null);
+      return;
+    }
+
+    setQ1(prev => {
+      const newState = { ...prev };
+      newState[source] = newState[source].filter(w => w !== word);
+      newState[targetBox] = [...newState[targetBox], word];
+      return newState;
+    });
+    setQ1ActiveWord(null);
+  };
+
+  // --- RENDERING ---
+
+  const getFeedbackRemark = (total) => {
+    if (total >= 9) return { text: "Excellent!", color: "text-pink-600" };
+    if (total >= 7) return { text: "Good job!", color: "text-blue-600" };
+    if (total >= 5) return { text: "Keep practicing!", color: "text-yellow-600" };
+    return { text: "Needs review!", color: "text-red-500" };
+  };
+
+  if (step === 'intro') {
+    return (
+      <div className="min-h-screen bg-yellow-50 flex items-center justify-center p-4" style={{ fontFamily: "'Quicksand', sans-serif" }}>
+        <div className="bg-white max-w-2xl w-full rounded-3xl shadow-2xl overflow-hidden border-8 border-yellow-400">
+          <div className="bg-blue-900 text-white p-8 text-center">
+            <h1 className="text-4xl md:text-5xl font-bold mb-4 text-yellow-400 drop-shadow-md">How to Stay Healthy</h1>
+            <h2 className="text-2xl font-semibold opacity-90">Health and Wellness</h2>
+          </div>
+          
+          <div className="p-8 md:p-12">
+            <div className="grid grid-cols-2 gap-4 mb-8 bg-blue-50 p-6 rounded-2xl text-blue-900 font-semibold">
+              <div className="flex items-center gap-2"><BookOpen size={20} className="text-pink-600"/> Subject: English</div>
+              <div className="flex items-center gap-2"><Star size={20} className="text-pink-600"/> Grade: 5</div>
+              <div className="flex items-center gap-2"><CheckCircle size={20} className="text-pink-600"/> Time: 15–20 mins</div>
+              <div className="flex items-center gap-2"><Star size={20} className="text-pink-600"/> Max Score: 10</div>
+            </div>
+
+            <div className="mb-8">
+              <h3 className="text-xl font-bold text-pink-600 mb-6 border-b-2 border-pink-100 pb-2">STUDENT INFORMATION</h3>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-blue-900 font-bold mb-2">FULL NAME <span className="text-red-500">*</span></label>
+                  <input 
+                    type="text" 
+                    value={student.name}
+                    onChange={(e) => setStudent({...student, name: e.target.value})}
+                    className="w-full px-4 py-3 rounded-xl border-2 border-yellow-200 focus:border-yellow-400 focus:outline-none focus:ring-4 focus:ring-yellow-100 transition-all text-lg"
+                    placeholder="Enter your full name..."
+                  />
+                </div>
+                <div>
+                  <label className="block text-blue-900 font-bold mb-2">CLASS <span className="text-red-500">*</span></label>
+                  <input 
+                    type="text" 
+                    value={student.className}
+                    onChange={(e) => setStudent({...student, className: e.target.value})}
+                    className="w-full px-4 py-3 rounded-xl border-2 border-yellow-200 focus:border-yellow-400 focus:outline-none focus:ring-4 focus:ring-yellow-100 transition-all text-lg"
+                    placeholder="Example: 5A..."
+                  />
+                </div>
+              </div>
+            </div>
+
+            <button 
+              onClick={handleStart}
+              className="w-full bg-pink-600 hover:bg-pink-500 text-white text-2xl font-bold py-4 rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-3 transform hover:-translate-y-1"
+            >
+              <Play fill="currentColor" /> START QUIZ
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- QUIZ RENDER HELPERS ---
+  const QuestionWrapper = ({ number, title, points, score, isCorrect, children, correctAnsDisplay }) => {
+    let borderClass = "border-transparent border-gray-100 shadow-md";
+    let bgClass = "bg-white";
+    
+    if (isSubmitted) {
+      if (isCorrect) {
+        borderClass = "border-green-500 shadow-green-100 shadow-lg";
+        bgClass = "bg-green-50";
+      } else {
+        borderClass = "border-red-500 shadow-red-100 shadow-lg";
+        bgClass = "bg-red-50";
+      }
+    }
+
+    return (
+      <div className={`mb-8 border-4 rounded-3xl p-6 md:p-8 transition-colors duration-300 ${borderClass} ${bgClass}`}>
+        <div className="flex justify-between items-start mb-6">
+          <h3 className="text-xl md:text-2xl font-bold text-blue-900">
+            <span className="bg-yellow-400 text-yellow-900 px-4 py-1 rounded-xl mr-3 shadow-sm inline-block mb-2 md:mb-0">
+              Q{number}
+            </span> 
+            {title}
+          </h3>
+          <span className="font-bold text-pink-600 bg-pink-100 px-3 py-1 rounded-lg shrink-0">
+            {isSubmitted ? `${score} / ${points} pts` : `${points} pts`}
+          </span>
+        </div>
+        
+        <div className="mb-6">
+          {children}
+        </div>
+
+        {isSubmitted && !isCorrect && correctAnsDisplay && (
+          <div className="mt-6 p-4 bg-red-100 border-2 border-red-200 rounded-xl">
+            <h4 className="font-bold text-red-800 flex items-center gap-2 mb-2">
+              <AlertCircle size={18} /> Correct Answer:
+            </h4>
+            <div className="text-red-900 font-medium">
+              {correctAnsDisplay}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-blue-50 py-8 px-4" style={{ fontFamily: "'Quicksand', sans-serif" }}>
+      <div className="max-w-4xl mx-auto">
+        
+        {/* Header */}
+        <div className="bg-blue-900 text-white rounded-3xl p-6 mb-8 shadow-xl flex flex-col md:flex-row justify-between items-center gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-yellow-400">How to Stay Healthy</h1>
+            <p className="text-blue-200">English - Grade 5</p>
+          </div>
+          <div className="bg-blue-800 px-6 py-2 rounded-xl border border-blue-700">
+            <div className="font-bold flex items-center gap-2"><User size={18} className="text-pink-400"/> {student.name}</div>
+            <div className="text-sm text-blue-200 text-right">Class: {student.className}</div>
+          </div>
+        </div>
+
+        {/* Instructions */}
+        <div className="bg-yellow-100 border-l-8 border-yellow-400 p-6 rounded-r-2xl mb-8 text-yellow-900 font-semibold shadow-sm text-lg">
+          📝 Instructions: Read the content and complete the exercises. Choose or match correctly based on the text.
+        </div>
+
+        {/* --- QUESTION 1 --- */}
+        <QuestionWrapper 
+          number={1} 
+          title="Sort the words into the correct groups (Healthy / Unhealthy)" 
+          points={2} 
+          score={scores.q1} 
+          isCorrect={scores.q1 === 2}
+          correctAnsDisplay={
+            <div>
+              <p><b>Healthy:</b> exercise, fruit, vegetables, milk</p>
+              <p><b>Unhealthy:</b> chips, sugar</p>
+            </div>
+          }
+        >
+          <div className="bg-blue-50/50 p-4 rounded-xl mb-6 border border-blue-100">
+            <p className="text-center text-blue-800 mb-3 font-semibold text-sm">
+              👆 {isSubmitted ? "Your selection" : "Click a word, then click a group below to sort it"}
+            </p>
+            <div className="flex flex-wrap gap-3 justify-center min-h-[50px] cursor-pointer" onClick={() => handleBoxClick('pool')}>
+              {q1.pool.map(word => (
+                <button
+                  key={word}
+                  disabled={isSubmitted}
+                  onClick={(e) => { e.stopPropagation(); handleWordClick(word, 'pool'); }}
+                  className={`px-4 py-2 rounded-lg font-bold shadow-sm transition-transform ${
+                    q1ActiveWord?.word === word ? 'bg-pink-500 text-white scale-110 ring-4 ring-pink-300' : 'bg-white text-blue-900 hover:bg-yellow-100 border-2 border-blue-200'
+                  }`}
+                >
+                  {word}
+                </button>
+              ))}
+              {q1.pool.length === 0 && !isSubmitted && <span className="text-blue-300 italic">All words selected</span>}
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            <div 
+              className={`border-4 rounded-2xl p-4 min-h-[120px] transition-colors cursor-pointer ${
+                q1ActiveWord && q1ActiveWord.source !== 'healthy' ? 'bg-green-50 border-green-300 ring-4 ring-green-100' : 'border-green-200 bg-white'
+              }`}
+              onClick={() => handleBoxClick('healthy')}
+            >
+              <h4 className="text-center font-bold text-green-600 mb-3 text-lg border-b-2 border-green-100 pb-2">🥗 Healthy</h4>
+              <div className="flex flex-wrap gap-2">
+                {q1.healthy.map(word => (
+                   <button
+                   key={word}
+                   disabled={isSubmitted}
+                   onClick={(e) => { e.stopPropagation(); handleWordClick(word, 'healthy'); }}
+                   className={`px-3 py-1.5 rounded-lg font-semibold shadow-sm ${
+                    q1ActiveWord?.word === word ? 'bg-pink-500 text-white scale-110' : 'bg-green-100 text-green-800'
+                   }`}
+                 >
+                   {word}
+                 </button>
+                ))}
+              </div>
+            </div>
+
+            <div 
+              className={`border-4 rounded-2xl p-4 min-h-[120px] transition-colors cursor-pointer ${
+                q1ActiveWord && q1ActiveWord.source !== 'unhealthy' ? 'bg-red-50 border-red-300 ring-4 ring-red-100' : 'border-red-200 bg-white'
+              }`}
+              onClick={() => handleBoxClick('unhealthy')}
+            >
+              <h4 className="text-center font-bold text-red-600 mb-3 text-lg border-b-2 border-red-100 pb-2">🍬 Unhealthy</h4>
+              <div className="flex flex-wrap gap-2">
+                {q1.unhealthy.map(word => (
+                   <button
+                   key={word}
+                   disabled={isSubmitted}
+                   onClick={(e) => { e.stopPropagation(); handleWordClick(word, 'unhealthy'); }}
+                   className={`px-3 py-1.5 rounded-lg font-semibold shadow-sm ${
+                    q1ActiveWord?.word === word ? 'bg-pink-500 text-white scale-110' : 'bg-red-100 text-red-800'
+                   }`}
+                 >
+                   {word}
+                 </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </QuestionWrapper>
+
+        {/* --- QUESTION 2 --- */}
+        <QuestionWrapper 
+          number={2} 
+          title="Match the items in the left column with the right column" 
+          points={2} 
+          score={scores.q2} 
+          isCorrect={scores.q2 === 2}
+          correctAnsDisplay={
+            <div className="space-y-1">
+              <p>1 - B (Exercise - Makes you stronger)</p>
+              <p>2 - D (Eat fruit and vegetables - Good for your health)</p>
+              <p>3 - C (Drink water - Your body needs it)</p>
+              <p>4 - A (Drink milk - Good for your teeth)</p>
+            </div>
+          }
+        >
+          <div className="grid md:grid-cols-2 gap-8 relative">
+            {/* Left Column */}
+            <div className="space-y-4">
+              <div className="font-bold text-center text-blue-900 border-b-2 pb-2 mb-4">Action</div>
+              {Q2_LEFT.map((item) => (
+                <div key={item.id} className="flex flex-col bg-blue-50 p-4 rounded-xl border border-blue-200">
+                  <div className="flex items-center mb-3">
+                    <span className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold mr-3 shadow-md">{item.id}</span>
+                    <span className="font-semibold text-blue-900 text-lg">{item.text}</span>
+                  </div>
+                  <div className="flex gap-2 justify-center border-t border-blue-100 pt-3">
+                    <span className="text-sm text-blue-600 font-medium mr-2 self-center">Match with:</span>
+                    {['A', 'B', 'C', 'D'].map(opt => (
+                      <button
+                        key={opt}
+                        disabled={isSubmitted}
+                        onClick={() => setQ2({...q2, [item.id]: opt})}
+                        className={`w-10 h-10 rounded-lg font-bold transition-all ${
+                          q2[item.id] === opt 
+                            ? 'bg-pink-500 text-white shadow-inner scale-105' 
+                            : 'bg-white text-blue-900 border-2 border-blue-200 hover:border-pink-400 hover:text-pink-600'
+                        }`}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Right Column */}
+            <div className="space-y-4">
+               <div className="font-bold text-center text-blue-900 border-b-2 pb-2 mb-4">Effect</div>
+              {Q2_RIGHT.map((item) => (
+                <div key={item.id} className="flex items-center bg-yellow-50 p-4 rounded-xl border border-yellow-200 h-[114px]">
+                  <span className="w-8 h-8 rounded-full bg-yellow-500 text-yellow-900 flex items-center justify-center font-bold mr-3 shadow-md">{item.id}</span>
+                  <span className="font-semibold text-yellow-900 text-lg">{item.text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </QuestionWrapper>
+
+        {/* --- QUESTION 3 --- */}
+        <QuestionWrapper 
+          number={3} 
+          title="What should you do to stay healthy?" 
+          points={2} 
+          score={scores.q3} 
+          isCorrect={scores.q3 === 2}
+          correctAnsDisplay="B. Do exercise every day"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[
+              { id: 'A', text: 'Eat candy every day' },
+              { id: 'B', text: 'Do exercise every day' },
+              { id: 'C', text: 'Drink less water' },
+              { id: 'D', text: 'Eat only chips' }
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                disabled={isSubmitted}
+                onClick={() => setQ3(opt.id)}
+                className={`flex items-center p-4 rounded-xl border-2 transition-all text-left ${
+                  q3 === opt.id 
+                    ? 'border-pink-500 bg-pink-50 shadow-md' 
+                    : 'border-blue-100 bg-white hover:border-blue-300 hover:bg-blue-50'
+                }`}
+              >
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold mr-4 shrink-0 transition-colors ${
+                  q3 === opt.id ? 'bg-pink-500 text-white' : 'bg-blue-100 text-blue-900'
+                }`}>
+                  {opt.id}
+                </div>
+                <span className={`font-semibold text-lg ${q3 === opt.id ? 'text-pink-900' : 'text-blue-900'}`}>
+                  {opt.text}
+                </span>
+              </button>
+            ))}
+          </div>
+        </QuestionWrapper>
+
+        {/* --- QUESTION 4 --- */}
+        <QuestionWrapper 
+          number={4} 
+          title="Choose True or False for each sentence:" 
+          points={2} 
+          score={scores.q4} 
+          isCorrect={scores.q4 === 2}
+          correctAnsDisplay={
+            <ul className="list-disc pl-5 space-y-1">
+              <li>1 - True</li>
+              <li>2 - True</li>
+              <li>3 - False</li>
+              <li>4 - False</li>
+              <li>5 - True</li>
+              <li>6 - False</li>
+            </ul>
+          }
+        >
+          <div className="space-y-3">
+            {Q4_QUESTIONS.map((q, index) => (
+              <div key={q.id} className="flex flex-col md:flex-row md:items-center justify-between bg-blue-50/50 p-4 rounded-xl border border-blue-100 hover:bg-blue-50 transition-colors">
+                <div className="flex items-start md:items-center mb-3 md:mb-0 pr-4">
+                  <span className="font-bold text-blue-400 mr-3 mt-1 md:mt-0">{index + 1}.</span>
+                  <span className="font-semibold text-blue-900 text-lg">{q.text}</span>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <button
+                    disabled={isSubmitted}
+                    onClick={() => setQ4({...q4, [q.id]: true})}
+                    className={`px-6 py-2 rounded-lg font-bold transition-all ${
+                      q4[q.id] === true 
+                        ? 'bg-green-500 text-white shadow-md' 
+                        : 'bg-white text-green-700 border-2 border-green-200 hover:bg-green-50'
+                    }`}
+                  >
+                    TRUE
+                  </button>
+                  <button
+                    disabled={isSubmitted}
+                    onClick={() => setQ4({...q4, [q.id]: false})}
+                    className={`px-6 py-2 rounded-lg font-bold transition-all ${
+                      q4[q.id] === false 
+                        ? 'bg-red-500 text-white shadow-md' 
+                        : 'bg-white text-red-700 border-2 border-red-200 hover:bg-red-50'
+                    }`}
+                  >
+                    FALSE
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </QuestionWrapper>
+
+        {/* --- QUESTION 5 --- */}
+        <QuestionWrapper 
+          number={5} 
+          title="Read the situation and give advice" 
+          points={2} 
+          score={scores.q5} 
+          isCorrect={scores.q5 === 2}
+          correctAnsDisplay="Nam should exercise every day, eat more fruits and vegetables, drink enough water and milk, and limit chips and candy."
+        >
+          <div className="bg-yellow-50 p-5 rounded-xl border border-yellow-200 mb-6 relative overflow-hidden">
+            <div className="absolute top-0 left-0 w-2 h-full bg-yellow-400"></div>
+            <h4 className="font-bold text-yellow-900 mb-2">Situation:</h4>
+            <p className="text-yellow-800 text-lg font-medium italic">
+              "Nam only likes eating chips and candy, doesn't exercise, and drinks very little water."
+            </p>
+          </div>
+          
+          <label className="block text-blue-900 font-bold mb-3">
+            Write some advice to help Nam stay healthy:
+          </label>
+          <textarea
+            disabled={isSubmitted}
+            value={q5}
+            onChange={(e) => setQ5(e.target.value)}
+            className={`w-full p-4 rounded-xl border-2 transition-all text-lg min-h-[120px] resize-y ${
+              isSubmitted 
+                ? 'bg-gray-50 border-gray-200 text-gray-700' 
+                : 'border-blue-200 focus:border-pink-400 focus:ring-4 focus:ring-pink-100 bg-white'
+            }`}
+            placeholder="Write your advice here..."
+          />
+        </QuestionWrapper>
+
+        {/* --- ACTIONS & RESULTS --- */}
+        <div className="mt-12 mb-20">
+          {!isSubmitted ? (
+            <button 
+              onClick={handleSubmit}
+              className="w-full bg-pink-600 hover:bg-pink-500 text-white text-2xl font-bold py-5 rounded-2xl shadow-[0_8px_0_rgb(190,24,93)] hover:shadow-[0_4px_0_rgb(190,24,93)] hover:translate-y-1 transition-all flex items-center justify-center gap-3"
+            >
+              <CheckCircle size={32} /> SUBMIT
+            </button>
+          ) : (
+            <div className="bg-white rounded-3xl shadow-2xl p-8 border-t-8 border-pink-500 animate-fade-in-up">
+              <h2 className="text-3xl font-bold text-center text-blue-900 mb-8 border-b-2 pb-4">YOUR RESULTS</h2>
+              
+              <div className="flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16 mb-8">
+                <div className="text-center">
+                  <div className="text-6xl font-black text-pink-600 mb-2 drop-shadow-sm">
+                    {scores.total}<span className="text-3xl text-pink-400">/10</span>
+                  </div>
+                  <div className="text-blue-500 font-bold uppercase tracking-wider">Total Score</div>
+                </div>
+                
+                <div className="w-px h-24 bg-gray-200 hidden md:block"></div>
+                
+                <div className="text-center">
+                  <div className="text-5xl font-black text-blue-600 mb-2 drop-shadow-sm">
+                    {scores.correctCount}<span className="text-2xl text-blue-400">/5</span>
+                  </div>
+                  <div className="text-blue-500 font-bold uppercase tracking-wider">Fully Correct Answers</div>
+                </div>
+              </div>
+
+              <div className="text-center mb-10">
+                <div className={`text-4xl font-black ${getFeedbackRemark(scores.total).color} bg-gray-50 inline-block px-8 py-4 rounded-2xl border-2 border-dashed border-gray-200`}>
+                  "{getFeedbackRemark(scores.total).text}"
+                </div>
+              </div>
+
+              <button 
+                onClick={handleReset}
+                className="w-full md:w-auto md:min-w-[300px] mx-auto bg-blue-600 hover:bg-blue-500 text-white text-xl font-bold py-4 px-8 rounded-2xl shadow-[0_6px_0_rgb(30,58,138)] hover:shadow-[0_3px_0_rgb(30,58,138)] hover:translate-y-1 transition-all flex items-center justify-center gap-3"
+              >
+                <RefreshCw size={24} /> TRY AGAIN
+              </button>
+            </div>
+          )}
+        </div>
+
+      </div>
+      
+      <style dangerouslySetInnerHTML={{__html: `
+        @keyframes fade-in-up {
+          0% { opacity: 0; transform: translateY(20px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up {
+          animation: fade-in-up 0.5s ease-out forwards;
+        }
+      `}} />
+    </div>
+  );
+}
